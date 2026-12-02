@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quiz Culture Générale</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--tx:#1d1d1f;--mut:#6b6b70;--ac:#5b3fd1;--ok:#1f9d55;--ko:#d6393f;--bd:#e2ddd2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17161c;--card:#23222b;--tx:#f1f0f5;--mut:#a09fab;--ac:#8f7bff;--ok:#3ec97e;--ko:#ff6b70;--bd:#37354a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17161c;--card:#23222b;--tx:#f1f0f5;--mut:#a09fab;--ac:#8f7bff;--ok:#3ec97e;--ko:#ff6b70;--bd:#37354a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:16px}
+main{width:100%;max-width:560px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:22px;margin-top:12px}
+h1{font-size:1.7rem;margin:0 0 8px}h2{margin:0 0 14px;font-size:1.25rem;line-height:1.35}
+p{color:var(--mut);line-height:1.5}
+.bar{display:flex;justify-content:space-between;align-items:center;font-weight:600;gap:8px;flex-wrap:wrap}
+.pill{background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:6px 12px;font-size:.9rem}
+.timer{height:8px;background:var(--bd);border-radius:99px;overflow:hidden;margin-top:12px}
+.timer i{display:block;height:100%;width:100%;background:var(--ac);transition:width .1s linear}
+button{font:inherit;cursor:pointer}
+.opt{display:block;width:100%;text-align:left;margin-top:10px;padding:14px;border-radius:12px;border:2px solid var(--bd);background:var(--card);color:var(--tx)}
+.opt:hover:not(:disabled){border-color:var(--ac)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card))}
+.opt.ko{border-color:var(--ko);background:color-mix(in srgb,var(--ko) 18%,var(--card))}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:12px;padding:14px 22px;font-weight:700;margin-top:14px}
+.msg{min-height:1.6em;margin-top:12px;font-weight:600}
+.big{font-size:2.4rem;font-weight:800;margin:6px 0}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<div id="home" class="card">
+<h1>🧠 Quiz Culture Générale</h1>
+<p>Réponds à toutes les questions d’un niveau pour passer au suivant. Tu n’as que <b>2 vies</b> : une erreur ou un temps écoulé en coûte une, et la question reviendra plus tard. Plus tu réponds vite, plus tu gagnes de points. Les séries de bonnes réponses donnent un bonus.</p>
+<p id="best"></p>
+<button class="btn" id="start">Jouer</button>
+</div>
+
+<div id="game" class="hidden">
+<div class="bar"><span class="pill" id="lvl"></span><span class="pill" id="lives"></span><span class="pill" id="score"></span></div>
+<div class="timer"><i id="tbar"></i></div>
+<div class="card"><h2 id="q"></h2><div id="opts"></div><div class="msg" id="msg"></div>
+<button class="btn hidden" id="next">Suivant →</button></div>
+</div>
+
+<div id="end" class="card hidden">
+<h1 id="etitle"></h1><div class="big" id="escore"></div><p id="edetail"></p>
+<button class="btn" id="again">Rejouer</button>
+</div>
+</main>
+<script>
+// Banque de questions : [question, [réponses], index de la bonne réponse]. Ajoute les tiennes ici.
+const LEVELS=[
+{name:"Facile",pts:10,time:10,q:[
+["Quelle est la capitale de la France ?",["Paris","Lyon","Marseille","Lille"],0],
+["Quel est le plus grand océan du monde ?",["Atlantique","Pacifique","Indien","Arctique"],1],
+["Qui a peint la Joconde ?",["Michel-Ange","Raphaël","Léonard de Vinci","Picasso"],2],
+["Quelle planète est surnommée la planète rouge ?",["Vénus","Jupiter","Mercure","Mars"],3],
+["Combien de jours compte une année non bissextile ?",["365","364","366","360"],0],
+["Quel est le plus grand mammifère terrestre ?",["Girafe","Éléphant d’Afrique","Rhinocéros","Hippopotame"],1],
+["Combien y a-t-il de jours dans une semaine ?",["5","6","7","8"],2],
+["Quel animal miaule ?",["Chien","Vache","Chat","Cheval"],2],
+["Quelle est la capitale de l’Italie ?",["Milan","Rome","Naples","Venise"],1],
+["Combien de côtés a un triangle ?",["3","4","5","6"],0],
+["Quelle est la capitale de l’Espagne ?",["Barcelone","Séville","Madrid","Valence"],2],
+["Quel est l’animal terrestre le plus rapide ?",["Guépard","Lion","Cheval","Gazelle"],0],
+["Quelle langue parle-t-on principalement au Brésil ?",["Espagnol","Portugais","Anglais","Français"],1],
+["Quel gaz respirons-nous pour vivre ?",["Azote","Hélium","Oxygène","Hydrogène"],2],
+["Quel est le mois le plus court de l’année ?",["Février","Avril","Juin","Septembre"],0],
+["Quelle monnaie utilise-t-on en France ?",["Dollar","Livre","Euro","Franc suisse"],2],
+["Quel est le satellite naturel de la Terre ?",["Mars","La Lune","Phobos","Titan"],1],
+["Combien de joueurs y a-t-il sur le terrain dans une équipe de football ?",["9","10","11","12"],2],
+["Quel pays a la forme d’une botte ?",["Italie","Grèce","Portugal","Espagne"],0],
+["Quel est le plus grand continent du monde ?",["Afrique","Asie","Europe","Amérique"],1],
+["Quelle est la capitale de l’Allemagne ?",["Berlin","Munich","Hambourg","Francfort"],0],
+["Combien de mois y a-t-il dans une année ?",["10","11","12","13"],2],
+["Quel animal nous donne le lait que l’on boit le plus souvent ?",["Poule","Vache","Cheval","Canard"],1],
+["Quelle couleur obtient-on en mélangeant du bleu et du jaune ?",["Vert","Orange","Violet","Marron"],0],
+["Quel est le plus grand animal marin ?",["Requin blanc","Baleine bleue","Orque","Dauphin"],1],
+["Dans quel pays se trouve la tour Eiffel ?",["Belgique","Italie","France","Suisse"],2],
+["Quel organe sert à voir ?",["L’œil","L’oreille","Le nez","La langue"],0],
+["Combien de minutes compte une heure ?",["30","60","90","100"],1],
+["Comment s’appelle notre galaxie ?",["Andromède","La Voie lactée","Orion","Sirius"],1],
+["Quelle est la capitale du Royaume-Uni ?",["Manchester","Édimbourg","Londres","Liverpool"],2],
+["Quel est le plus petit nombre premier ?",["1","2","3","0"],1],
+["Quel animal est connu pour ses rayures noires et blanches ?",["Zèbre","Panda","Tigre","Girafe"],0],
+["Quel sport pratique-t-on à Roland-Garros ?",["Golf","Tennis","Rugby","Cyclisme"],1],
+["Combien de roues a un vélo ?",["1","2","3","4"],1],
+["Quelle saison suit l’été ?",["Printemps","Hiver","Automne","Été"],2],
+["Quelle est la formule chimique de l’eau ?",["H2O","CO2","O2","NaCl"],0],
+["Quelle est la capitale du Portugal ?",["Porto","Lisbonne","Faro","Coimbra"],1],
+["Quel instrument a des touches noires et blanches ?",["Piano","Violon","Flûte","Tambour"],0],
+["Quelle planète est la plus proche du Soleil ?",["Vénus","Mercure","Terre","Mars"],1],
+["Quel est le plus haut animal du monde ?",["Éléphant","Girafe","Autruche","Chameau"],1]]},
+{name:"Moyen",pts:10,time:10,q:[
+["Qui a écrit « Les Misérables » ?",["Zola","Balzac","Victor Hugo","Flaubert"],2],
+["Quelle est la capitale de l’Australie ?",["Sydney","Melbourne","Perth","Canberra"],3],
+["En quelle année a commencé la Révolution française ?",["1789","1799","1776","1804"],0],
+["Quel est le symbole chimique de l’or ?",["Ag","Au","Or","Go"],1],
+["Quel est le plus long fleuve de France ?",["La Seine","Le Rhône","La Loire","La Garonne"],2],
+["Combien d’os compte le corps d’un adulte ?",["186","226","306","206"],3],
+["Qui a écrit « Roméo et Juliette » ?",["Molière","Shakespeare","Dickens","Racine"],1],
+["Quelle est la capitale du Canada ?",["Toronto","Montréal","Ottawa","Vancouver"],2],
+["Quel est le plus grand désert chaud du monde ?",["Gobi","Sahara","Kalahari","Atacama"],1],
+["Qui fut le premier homme à marcher sur la Lune ?",["Buzz Aldrin","Youri Gagarine","Neil Armstrong","Michael Collins"],2],
+["Quel organe pompe le sang dans le corps ?",["Foie","Poumon","Rein","Cœur"],3],
+["Qui a peint « La Nuit étoilée » ?",["Monet","Cézanne","Van Gogh","Gauguin"],2],
+["Combien de joueurs compte une équipe de rugby à XV ?",["13","15","11","17"],1],
+["Quel est le plus haut sommet du monde ?",["K2","Mont Blanc","Everest","Kilimandjaro"],2],
+["Qui a déposé le brevet du téléphone en 1876 ?",["Edison","Graham Bell","Tesla","Marconi"],1],
+["Quel est le plus grand pays du monde par la superficie ?",["Canada","Chine","Russie","États-Unis"],2],
+["Quel est l’os le plus long du corps humain ?",["Tibia","Fémur","Humérus","Radius"],1],
+["Quelle ville a accueilli les Jeux olympiques de 2024 ?",["Paris","Los Angeles","Tokyo","Londres"],0],
+["Quel philosophe a dit « Je pense, donc je suis » ?",["Descartes","Pascal","Voltaire","Rousseau"],0],
+["Quel élément chimique a pour symbole O ?",["Or","Osmium","Oxygène","Oganesson"],2],
+["Qui a écrit « Le Rouge et le Noir » ?",["Stendhal","Balzac","Zola","Flaubert"],0],
+["Quelle est la capitale du Brésil ?",["Rio de Janeiro","São Paulo","Brasilia","Salvador"],2],
+["Qui a peint « Impression, soleil levant » ?",["Manet","Monet","Renoir","Degas"],1],
+["Quel est le deuxième plus grand océan du monde ?",["Indien","Atlantique","Arctique","Austral"],1],
+["Combien de cordes a une guitare classique ?",["4","5","6","7"],2],
+["Quel est le symbole chimique du fer ?",["Fe","Fr","F","Fi"],0],
+["Qui a atteint l’Amérique en 1492 ?",["Magellan","Christophe Colomb","Vasco de Gama","Cortés"],1],
+["Quelle est la capitale de la Grèce ?",["Thessalonique","Athènes","Patras","Sparte"],1],
+["Quelle est la plus grande planète du système solaire ?",["Saturne","Jupiter","Neptune","Uranus"],1],
+["Dans quel pays se trouve le Machu Picchu ?",["Pérou","Bolivie","Chili","Mexique"],0],
+["Qui a écrit « Germinal » ?",["Zola","Hugo","Maupassant","Dumas"],0],
+["Combien de planètes compte le système solaire ?",["7","8","9","10"],1],
+["Quel est le plus long fleuve d’Afrique ?",["Congo","Niger","Nil","Zambèze"],2],
+["Qui a formulé la théorie de la relativité ?",["Newton","Bohr","Einstein","Planck"],2],
+["Quelle ville est surnommée la Grosse Pomme ?",["Chicago","New York","Boston","Los Angeles"],1],
+["Quel pays a gagné la Coupe du monde de football en 2018 ?",["Croatie","France","Brésil","Allemagne"],1],
+["Quelle langue a le plus de locuteurs natifs dans le monde ?",["Anglais","Espagnol","Mandarin","Hindi"],2],
+["Qui a sculpté « Le Penseur » ?",["Rodin","Michel-Ange","Giacometti","Bartholdi"],0],
+["Quel est le gaz le plus abondant dans l’atmosphère terrestre ?",["Oxygène","Azote","Dioxyde de carbone","Argon"],1],
+["Quelle mer borde la ville de Nice ?",["Mer du Nord","Manche","Atlantique","Méditerranée"],3]]},
+{name:"Difficile",pts:10,time:10,q:[
+["Qui a découvert la pénicilline ?",["Alexander Fleming","Louis Pasteur","Marie Curie","Robert Koch"],0],
+["Quelle est la capitale du Kazakhstan ?",["Almaty","Astana","Tachkent","Bichkek"],1],
+["En quelle année est tombé le mur de Berlin ?",["1987","1991","1989","1985"],2],
+["Qui a écrit « L’Étranger » ?",["Sartre","Gide","Malraux","Albert Camus"],3],
+["Quelle est la vitesse de la lumière dans le vide ?",["300 000 km/s","150 000 km/s","30 000 km/s","3 000 000 km/s"],0],
+["Quel est le plus petit pays du monde ?",["Monaco","Vatican","Saint-Marin","Liechtenstein"],1],
+["Qui a composé la Neuvième Symphonie et l’« Ode à la joie » ?",["Beethoven","Mozart","Bach","Schubert"],0],
+["Quelle est la capitale de la Turquie ?",["Istanbul","Izmir","Ankara","Bursa"],2],
+["Qui a peint « Guernica » ?",["Dalí","Picasso","Miró","Goya"],1],
+["Quel est le plus grand organe du corps humain ?",["La peau","Le foie","Les poumons","L’intestin"],0],
+["Comment s’appelle la guerre qui a opposé le Nord et le Sud des États-Unis de 1861 à 1865 ?",["Guerre d’Indépendance","Guerre de Sécession","Guerre de 1812","Guerre froide"],1],
+["Qui a formulé la loi de la gravitation universelle ?",["Galilée","Kepler","Newton","Copernic"],2],
+["Quel fleuve traverse Budapest ?",["Vistule","Danube","Elbe","Dniepr"],1],
+["Qui a écrit « Le Petit Prince » ?",["Antoine de Saint-Exupéry","Jules Verne","Hergé","Marcel Pagnol"],0],
+["Quel est le plus grand lac d’Afrique ?",["Tanganyika","Malawi","Victoria","Tchad"],2],
+["Qui dirigeait l’URSS lors de la crise des missiles de Cuba en 1962 ?",["Khrouchtchev","Staline","Brejnev","Gorbatchev"],0],
+["Quel métal est liquide à température ambiante ?",["Plomb","Mercure","Étain","Zinc"],1],
+["Dans quelle ville se trouve le musée du Prado ?",["Barcelone","Séville","Madrid","Lisbonne"],2],
+["Quel est le plus grand pays d’Amérique du Sud ?",["Argentine","Pérou","Colombie","Brésil"],3],
+["En quelle année la Seconde Guerre mondiale s’est-elle terminée ?",["1944","1945","1946","1943"],1],
+["Qui a écrit « Madame Bovary » ?",["Flaubert","Maupassant","Zola","Stendhal"],0],
+["Quelle est la capitale de la Suisse ?",["Zurich","Genève","Berne","Bâle"],2],
+["Qui a peint « Le Cri » ?",["Munch","Klimt","Schiele","Kandinsky"],0],
+["Quel est l’élément chimique le plus léger ?",["Hélium","Hydrogène","Lithium","Azote"],1],
+["Qui fut le premier président de la Ve République ?",["Charles de Gaulle","Pompidou","Mitterrand","René Coty"],0],
+["Dans quelle ville a été signé en 1919 le traité mettant fin à la Première Guerre mondiale ?",["Versailles","Vienne","Paris","Berlin"],0],
+["Quel est le plus grand pays d’Afrique par la superficie ?",["Soudan","RDC","Algérie","Libye"],2],
+["Quelle est l’unité de mesure de la force ?",["Joule","Newton","Watt","Pascal"],1],
+["Qui a composé « Les Quatre Saisons » ?",["Vivaldi","Bach","Haendel","Corelli"],0],
+["Quel est le plus grand désert du monde, toutes catégories ?",["Sahara","Arctique","Antarctique","Gobi"],2],
+["Quel explorateur a atteint le pôle Sud en 1911 ?",["Scott","Amundsen","Shackleton","Peary"],1],
+["Quelle est la capitale de l’Argentine ?",["Córdoba","Montevideo","Santiago","Buenos Aires"],3],
+["Qui a écrit « Le Comte de Monte-Cristo » ?",["Hugo","Dumas","Sue","Verne"],1],
+["Quelle est la formule du dioxyde de carbone ?",["CO","CO2","C2O","O2C"],1],
+["Quel organe produit l’insuline ?",["Foie","Rate","Pancréas","Estomac"],2],
+["Qui a peint « La Persistance de la mémoire » ?",["Dalí","Magritte","Ernst","Miró"],0],
+["Quelle est la capitale de la Pologne ?",["Cracovie","Gdansk","Varsovie","Wrocław"],2],
+["Quel mouvement artistique est lié à Claude Monet ?",["Cubisme","Impressionnisme","Baroque","Surréalisme"],1],
+["Qui a écrit « 1984 » ?",["Huxley","Orwell","Bradbury","Kafka"],1],
+["Quel est le plus grand État des États-Unis par la superficie ?",["Texas","Californie","Alaska","Montana"],2]]},
+{name:"Expert Afrique & Asie",pts:10,time:10,q:[
+["Quelle est la capitale politique du Bénin ?", ["Cotonou", "Porto-Novo", "Parakou", "Abomey"], 1], ["Quelle est la capitale économique du Bénin ?", ["Cotonou", "Porto-Novo", "Ouidah", "Natitingou"], 0], ["Quelle est la langue officielle du Bénin ?", ["Fon", "Anglais", "Français", "Yoruba"], 2], ["Comment s’appelait le Bénin avant 1975 ?", ["Dahomey", "Haute-Volta", "Togoland", "Soudan"], 0], ["Quelle cité béninoise est célèbre pour ses palais royaux classés à l’UNESCO ?", ["Ouidah", "Kandi", "Abomey", "Lokossa"], 2], ["Quel village lacustre du Bénin est surnommé la Venise de l’Afrique ?", ["Ganvié", "Grand-Popo", "Djougou", "Savè"], 0], ["Quelle est la capitale du Sénégal ?", ["Saint-Louis", "Dakar", "Thiès", "Touba"], 1], ["Qui fut le premier président du Sénégal indépendant ?", ["Léopold Sédar Senghor", "Abdou Diouf", "Abdoulaye Wade", "Macky Sall"], 0], ["Comment s’appelle le célèbre lac rose près de Dakar ?", ["Lac Retba", "Lac de Guiers", "Lac Tchad", "Lac Volta"], 0], ["Quelle île du Sénégal, classée à l’UNESCO, est un lieu de mémoire de la traite négrière ?", ["Ngor", "Carabane", "Gorée", "Madeleine"], 2], ["Quel fleuve forme la frontière nord du Sénégal avec la Mauritanie ?", ["Gambie", "Sénégal", "Niger", "Casamance"], 1], ["Quelle monnaie est utilisée au Sénégal et au Bénin ?", ["Naira", "Cedi", "Franc CFA", "Dirham"], 2], ["Quelle est la capitale du Nigeria ?", ["Lagos", "Abuja", "Kano", "Ibadan"], 1], ["Quelle chanteuse a remplacé Aya Nakamura à WeLovEya 2025 ?", ["Tems", "Ayra Starr", "Yemi Alade", "Tiwa Savage"], 1], ["Quelle est la capitale politique de la Côte d’Ivoire ?", ["Abidjan", "Yamoussoukro", "Bouaké", "Man"], 1], ["Tiakola, annoncé à WeLovEya 2026, est un artiste de quelle nationalité ?", ["Béninoise", "Française", "Nigériane", "Ivoirienne"], 1], ["À quelle ville du Bénin se tient le festival WeLovEya ?", ["Ouidah", "Cotonou", "Parakou", "Porto-Novo"], 1], ["Quels types de musiques sont à l’honneur à WeLovEya ?", ["Musique classique", "Jazz uniquement", "Musiques urbaines et afrobeat", "Opéra"], 2], ["En quelle année s’est tenue la première édition de WeLovEya ?", ["2020", "2021", "2022", "2023"], 2], ["Quel artiste béninois est annoncé à WeLovEya 2026 ?", ["Olamide", "Wantché", "Offset", "Theodora"], 1], ["Quel pays africain a pour capitale Antananarivo ?", ["Madagascar", "Maurice", "Comores", "Seychelles"], 0], ["Quel est le plus haut sommet d’Afrique ?", ["Mont Kenya", "Kilimandjaro", "Mont Stanley", "Toubkal"], 1], ["Quel pays africain a vaincu l’Italie à la bataille d’Adoua en 1896 ?", ["Libéria", "Éthiopie", "Soudan", "Maroc"], 1], ["Qui fut le premier président de la Côte d’Ivoire indépendante ?", ["Gbagbo", "Ouattara", "Houphouët-Boigny", "Bédié"], 2], ["Quelle célèbre chute d’eau se trouve entre la Zambie et le Zimbabwe ?", ["Chutes Victoria", "Chutes d’Iguazú", "Chutes du Niagara", "Chutes Murchison"], 0], ["Quel pays fut le premier d’Afrique subsaharienne indépendant, en 1957 ?", ["Nigeria", "Sénégal", "Kenya", "Ghana"], 3], ["Qui fut le premier président noir d’Afrique du Sud ?", ["Mbeki", "Mandela", "Zuma", "Tutu"], 1], ["Quel est le pays le plus peuplé d’Afrique ?", ["Éthiopie", "Nigeria", "Égypte", "RDC"], 1], ["Quelle est la capitale de l’Inde ?", ["Mumbai", "New Delhi", "Calcutta", "Bangalore"], 1], ["Quel chanteur nigérian, lauréat d’un Grammy, a été ajouté à l’affiche de WeLovEya 2025 avec Davido et Wizkid ?", ["Burna Boy", "Offset", "Tiakola", "Theodora"], 0], ["À quelles dates se tient WeLovEya en 2026 ?", ["1er et 2 janvier", "26 et 27 décembre", "14 et 15 août", "1er et 2 août"], 1], ["Parmi ces artistes, lequel est nigérian et figurait à l’affiche de WeLovEya en 2023 ?", ["Gims", "Dadju", "Asake", "Fally Ipupa"], 2], ["Quel est le pays le plus peuplé d’Asie aujourd’hui ?", ["Chine", "Inde", "Indonésie", "Pakistan"], 1], ["Quelle chaîne de montagnes abrite l’Everest ?", ["Himalaya", "Oural", "Altaï", "Caucase"], 0], ["Quel grand fleuve traverse Shanghai à son embouchure ?", ["Fleuve Jaune", "Yangtsé", "Mékong", "Gange"], 1], ["Quel pays est surnommé le pays du Soleil-Levant ?", ["Chine", "Corée", "Japon", "Thaïlande"], 2], ["Quelle édition de WeLovEya est prévue en 2026 ?", ["La 2e", "La 3e", "La 5e", "La 10e"], 2], ["Quelle religion est née en Inde avec Siddhartha Gautama ?", ["Jaïnisme", "Bouddhisme", "Sikhisme", "Hindouisme"], 1], ["Sur quelle place de Cotonou WeLovEya 2026 est-il annoncé ?", ["Place de l’Amazone", "Place de l’Indépendance", "Place du Souvenir", "Place de la Victoire"], 0], ["Burna Boy est originaire de quel pays ?", ["Ghana", "Nigeria", "Bénin", "Afrique du Sud"], 1]]},
+{name:"Grand Maître",pts:10,time:10,q:[
+["Quel mathématicien a donné son nom à la conjecture résolue par Perelman ?",["Riemann","Poincaré","Hilbert","Gödel"],1],
+["Quelle est la capitale du Bhoutan ?",["Katmandou","Thimphou","Dacca","Colombo"],1],
+["Qui a composé « Les Planètes » ?",["Gustav Holst","Elgar","Britten","Mahler"],0],
+["En quelle année a eu lieu la bataille de Marignan ?",["1515","1492","1525","1498"],0],
+["Qui a découvert l’électron en 1897 ?",["Rutherford","J. J. Thomson","Bohr","Millikan"],1],
+["Quel est le lac le plus profond du monde ?",["Tanganyika","Baïkal","Supérieur","Victoria"],1],
+["Comment s’appelait le premier satellite artificiel, lancé en 1957 ?",["Explorer 1","Spoutnik 1","Vostok 1","Luna 1"],1],
+["Qui a reçu le prix Nobel de littérature en 2022 ?",["Annie Ernaux","Michel Houellebecq","Jon Fosse","Abdulrazak Gurnah"],0],
+["Quelle est la capitale du Suriname ?",["Georgetown","Cayenne","Paramaribo","Caracas"],2],
+["Qui a composé « Le Sacre du printemps » ?",["Prokofiev","Stravinsky","Debussy","Ravel"],1],
+["Quelle dynastie chinoise a construit l’essentiel de la Grande Muraille visible aujourd’hui ?",["Han","Tang","Ming","Qing"],2],
+["Quel élément chimique a pour symbole W ?",["Tungstène","Tantale","Titane","Thallium"],0],
+["Quelle est la plus haute chute d’eau du monde ?",["Salto Ángel","Victoria","Niagara","Iguazú"],0],
+["Qui a écrit « Critique de la raison pure » ?",["Hegel","Kant","Schopenhauer","Nietzsche"],1],
+["En quelle année est mort Louis XIV ?",["1710","1723","1715","1700"],2],
+["Quel mathématicien suisse a donné son nom à l’identité e^(iπ) + 1 = 0 ?",["Bernoulli","Fermat","Lagrange","Euler"],3],
+["Quel fleuve traverse Bagdad ?",["Euphrate","Tigre","Jourdain","Nil"],1],
+["Quel peintre est associé au fauvisme avec Derain en 1905 ?",["Matisse","Braque","Seurat","Gauguin"],0],
+["Quelle est la capitale du Myanmar depuis 2005 ?",["Rangoun","Mandalay","Naypyidaw","Bangkok"],2],
+["Quel pays est entièrement enclavé dans l’Afrique du Sud ?",["Eswatini","Lesotho","Botswana","Namibie"],1],
+["Qui a formulé le principe d’incertitude ?",["Schrödinger","Heisenberg","Dirac","Pauli"],1],
+["Quelle est la capitale du Kirghizistan ?",["Bichkek","Douchanbé","Achgabat","Tachkent"],0],
+["Qui a écrit « Ulysse » en 1922 ?",["Joyce","Woolf","Beckett","Yeats"],0],
+["Quel est le plus grand volcan du système solaire ?",["Mauna Kea","Olympus Mons","Etna","Kilimandjaro"],1],
+["Quelle dynastie régnait sur la France en 1789 ?",["Valois","Orléans","Carolingiens","Bourbon"],3],
+["Quelle est la capitale de l’Azerbaïdjan ?",["Tbilissi","Erevan","Bakou","Tachkent"],2],
+["Qui a démontré les théorèmes d’incomplétude ?",["Turing","Gödel","Cantor","Church"],1],
+["Qui a peint « Les Noces de Cana » ?",["Titien","Véronèse","Tintoret","Caravage"],1],
+["En quelle année a été signée la Magna Carta ?",["1066","1215","1315","1415"],1],
+["Quel élément chimique a pour numéro atomique 82 ?",["Plomb","Étain","Mercure","Bismuth"],0],
+["Quelle est la capitale officielle de la Tanzanie ?",["Dar es Salaam","Dodoma","Arusha","Zanzibar"],1],
+["Qui a réalisé le film « Citizen Kane » ?",["Hitchcock","Orson Welles","Ford","Kubrick"],1],
+["Qui a écrit « La Divine Comédie » ?",["Pétrarque","Dante","Boccace","Virgile"],1],
+["Quelle est la capitale du Laos ?",["Luang Prabang","Vientiane","Phnom Penh","Hanoï"],1],
+["Quel empire était dirigé par Soliman le Magnifique ?",["Perse","Ottoman","Mogol","Byzantin"],1],
+["En quelle année l’URSS a-t-elle été dissoute ?",["1989","1990","1991","1993"],2],
+["Qui a décrit la structure en double hélice de l’ADN en 1953 avec Crick ?",["Watson","Pauling","Chargaff","Hershey"],0],
+["Qui a composé « L’Art de la fugue » ?",["Bach","Haendel","Telemann","Buxtehude"],0],
+["Quelle est la plus longue chaîne de montagnes continentale ?",["Himalaya","Andes","Rocheuses","Alpes"],1],
+["Qui a écrit « Ainsi parlait Zarathoustra » ?",["Nietzsche","Schopenhauer","Hegel","Heidegger"],0]]}
+];
+const $=id=>document.getElementById(id);
+let S;
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function best(){try{return +localStorage.getItem("quiz-best")||0}catch(e){return 0}}
+function saveBest(v){try{if(v>best())localStorage.setItem("quiz-best",v)}catch(e){}}
+function show(id){["home","game","end"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
+function showHome(){$("best").textContent=best()?"Meilleur score : "+best()+" pts":"";show("home")}
+function start(){S={lv:0,score:0,lives:2,streak:0,queue:shuffle(LEVELS[0].q),cur:null,left:0,tid:null,locked:false};show("game");nextQ()}
+function hud(){const L=LEVELS[S.lv];$("lvl").textContent="Niveau "+(S.lv+1)+" · "+L.name+" ("+S.queue.length+" restantes)";
+$("lives").textContent="❤️".repeat(S.lives)+"🖤".repeat(2-S.lives);$("score").textContent=S.score+" pts"}
+function nextQ(){
+if(!S.queue.length){
+if(S.lv===LEVELS.length-1)return finish(true);
+S.lv++;S.queue=shuffle(LEVELS[S.lv].q);
+}
+S.cur=S.queue[0];S.locked=false;hud();
+$("q").textContent=S.cur[0];$("msg").textContent="";$("next").classList.add("hidden");
+const box=$("opts");box.innerHTML="";
+shuffle(S.cur[1].map((t,i)=>({t,i}))).forEach(o=>{const b=document.createElement("button");b.className="opt";b.textContent=o.t;b.dataset.i=o.i;b.onclick=()=>answer(+o.i);box.appendChild(b)});
+const T=LEVELS[S.lv].time;S.left=T;tick(T);
+clearInterval(S.tid);S.tid=setInterval(()=>{S.left-=.1;tick(T);if(S.left<=0)answer(-1)},100)}
+function tick(T){$("tbar").style.width=Math.max(0,S.left/T*100)+"%"}
+function answer(i){
+if(S.locked)return;S.locked=true;clearInterval(S.tid);
+const L=LEVELS[S.lv],good=S.cur[2],ok=i===good;
+document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(+b.dataset.i===good)b.classList.add("ok");else if(+b.dataset.i===i)b.classList.add("ko")});
+if(ok){
+const speed=Math.round(L.pts*0.5*Math.max(0,S.left)/L.time);
+const combo=Math.min(S.streak,5)*5;
+S.streak++;S.score+=L.pts+speed+combo;S.queue.shift();
+$("msg").textContent="✅ Bravo ! +"+L.pts+" · rapidité +"+speed+(combo?" · série +"+combo:"");
+}else{
+S.lives--;S.streak=0;S.queue.push(S.queue.shift());
+$("msg").textContent=i===-1?"⏰ Temps écoulé ! Tu perds une vie.":"❌ Raté ! Tu perds une vie.";
+}
+hud();
+if(S.lives<=0){setTimeout(()=>finish(false),1400);return}
+$("next").classList.remove("hidden");$("next").focus()}
+function finish(win){
+clearInterval(S.tid);saveBest(S.score);
+$("etitle").textContent=win?"🏆 Victoire, tu as tout réussi !":"Partie terminée";
+$("escore").textContent=S.score+" pts";
+$("edetail").textContent="Niveau atteint : "+(S.lv+1)+" ("+LEVELS[S.lv].name+") · Meilleur score : "+best()+" pts";
+show("end")}
+$("start").onclick=start;$("again").onclick=start;$("next").onclick=nextQ;
+showHome();
+</script>
+</body>
+</html>
